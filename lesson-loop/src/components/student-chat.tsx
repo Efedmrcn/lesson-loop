@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ArrowUp, Lightbulb, MessagesSquare, PencilLine, RotateCcw, Tag, Trash2 } from "lucide-react";
 import { currentChats, newId, setChats, useChatStore, type SavedChat } from "@/lib/chat-store";
+import { CurriculumPicker } from "./curriculum-picker";
 
 type Msg = { role: "user" | "assistant"; content: string };
 type Mode = "explain" | "practice";
@@ -179,9 +180,13 @@ export function StudentChat() {
               {grades.map((g) => <option key={g}>{g}</option>)}
             </select>
           </label>
-          <label className="block text-sm font-bold">Topic <span className="font-normal text-muted">(optional)</span>
-            <input className={`${field} mt-1 font-normal`} placeholder="e.g. Fractions" maxLength={300} value={topic} disabled={busy} onChange={(e) => setTopic(e.target.value)} />
-          </label>
+          <div>
+            <div className="flex items-baseline justify-between">
+              <label htmlFor="sc-topic" className="block text-sm font-bold">Topic <span className="font-normal text-muted">(optional)</span></label>
+              {!busy && <CurriculumPicker grade={grade} language={language} onPick={(p) => { setGrade(p.grade); setTopic(p.topic); }} />}
+            </div>
+            <input id="sc-topic" className={`${field} mt-1 font-normal`} placeholder="e.g. Fractions" maxLength={300} value={topic} disabled={busy} onChange={(e) => setTopic(e.target.value)} />
+          </div>
           <label className="block text-sm font-bold">Language
             <select className={`${field} mt-1 font-normal`} value={language} disabled={busy} onChange={(e) => setLanguage(e.target.value as Lang)}>
               <option value="English">English</option>

@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { BookOpen, Check, Copy, Image as ImageIcon, Loader2, Printer, RefreshCw, Sparkles, Undo2 } from "lucide-react";
 import type { Lesson, LessonInput, Slide } from "@/lib/lesson";
+import { CurriculumPicker } from "./curriculum-picker";
 import { LessonPrint, themes } from "./lesson-print";
 import { themeIds } from "@/lib/lesson";
 import { EmptyState, ErrorState, LoadingState } from "./states";
@@ -146,9 +147,14 @@ export function LessonPrep() {
       </div>
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[20rem_1fr] print:mt-0 print:block">
         <form onSubmit={(e) => { e.preventDefault(); run(form); }} className={`${card} space-y-4 lg:sticky lg:top-4 print:hidden`}>
-          <label className="block text-sm font-bold">Topic
-            <input className={`${field} mt-1 font-normal`} placeholder="e.g. The water cycle" maxLength={300} value={form.topic} onChange={(e) => setForm({ ...form, topic: e.target.value })} />
-          </label>
+          <div>
+            <div className="flex items-baseline justify-between">
+              <label htmlFor="lp-topic" className="block text-sm font-bold">Topic</label>
+              <CurriculumPicker grade={form.grade} language={form.language}
+                onPick={({ grade, subject, topic }) => setForm({ ...form, grade, subject, topic })} />
+            </div>
+            <input id="lp-topic" className={`${field} mt-1 font-normal`} placeholder="e.g. The water cycle" maxLength={300} value={form.topic} onChange={(e) => setForm({ ...form, topic: e.target.value })} />
+          </div>
           <label className="block text-sm font-bold">Subject <span className="font-normal text-muted">(optional)</span>
             <input className={`${field} mt-1 font-normal`} placeholder="e.g. Science" maxLength={100} value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} />
           </label>
