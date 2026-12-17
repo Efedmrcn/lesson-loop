@@ -1,0 +1,15 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Nunito Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-paper: #faf8f3;
+  --color-ink: #1f2933;
+  --color-muted: #5d6875;
+  --color-line: #e7e2d7;
+  --color-brand: #1d6b57;
+  --color-brand-dark: #154f41;
+}
+
+body {
+  @apply bg-paper font-sans text-ink antialiased;
+}
