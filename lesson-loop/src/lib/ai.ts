@@ -72,14 +72,17 @@ export const BLOCKED_REPLY = {
 };
 
 /** Streams a chat reply. Falls back to the next model only until the first words arrive. */
-export async function streamReply(system: string, messages: ModelMessage[], blockedReply: string): Promise<ReadableStream<Uint8Array>> {
+// Chat favours speed: the fastest model first, then the same fallbacks as lesson planning.
+export const CHAT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash"];
+
+export async function streamReply(system: string, messages: ModelMessage[], blockedReply: string, models: string[] = MODELS): Promise<ReadableStream<Uint8Array>> {
   if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
     console.error("GOOGLE_GENERATIVE_AI_API_KEY is not set");
     throw new UserError("The AI service isn't set up yet. Please try again later.", 503);
   }
   const enc = new TextEncoder();
   let rateLimited = false;
-  for (const id of MODELS) {
+  for (const id of models) {
     const ctrl = new AbortController();
     let timer = setTimeout(() => ctrl.abort(), 30_000);
     const result = streamText({
@@ -87,9 +90,10 @@ export async function streamReply(system: string, messages: ModelMessage[], bloc
       system,
       messages,
       maxRetries: 0,
+      maxOutputTokens: 600,
       abortSignal: ctrl.signal,
       onError: () => {},
-      providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
+      providerOptions: { google: { thinkingConfig: { thinkingLevel: "minimal" } } },
     });
     const parts = result.fullStream[Symbol.asyncIterator]();
     // Resolves with the next piece of text, or null when the reply is complete. Throws on failure.

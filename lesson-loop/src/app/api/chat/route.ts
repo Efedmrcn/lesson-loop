@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BLOCKED_REPLY, checkRate, streamReply, UserError } from "@/lib/ai";
+import { BLOCKED_REPLY, CHAT_MODELS, checkRate, streamReply, UserError } from "@/lib/ai";
 
 export const maxDuration = 120;
 
@@ -49,7 +49,10 @@ export async function POST(req: Request) {
     if (!parsed.success || parsed.data.messages.at(-1)!.role !== "user")
       throw new UserError("That message couldn't be sent. Try a shorter one, or start a new chat.", 400);
     const b = parsed.data;
-    const stream = await streamReply(system(b), b.messages, BLOCKED_REPLY[b.language]);
+    // Only the latest turns are sent: less to read means a faster first word.
+    const recent = b.messages.slice(-12);
+    while (recent[0]?.role === "assistant") recent.shift();
+    const stream = await streamReply(system(b), recent, BLOCKED_REPLY[b.language], CHAT_MODELS);
     return new Response(stream, {
       headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
     });
