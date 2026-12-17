@@ -11,13 +11,14 @@ export class UserError extends Error {
   }
 }
 
-export async function generate<T>(schema: z.ZodType<T>, system: string, prompt: string): Promise<T> {
+export async function generate<T>(schema: z.ZodType<T>, system: string, prompt: string, isGood: (output: T) => boolean = () => true): Promise<T> {
   if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
     console.error("GOOGLE_GENERATIVE_AI_API_KEY is not set");
     throw new UserError("The AI service isn't set up yet. Please try again later.", 503);
   }
-  const deadline = Date.now() + 55_000;
+  const deadline = Date.now() + 115_000;
   let rateLimited = false;
+  let lowQuality: T | undefined; // used only if no model does better
   for (const id of MODELS) {
     const left = deadline - Date.now();
     if (left < 3000) break;
@@ -27,15 +28,29 @@ export async function generate<T>(schema: z.ZodType<T>, system: string, prompt: 
         output: Output.object({ schema }),
         system,
         prompt,
+        providerOptions: {
+          google: {
+            thinkingConfig: { thinkingLevel: "low" },
+            // School history and biology (wars, reproduction...) trip the default filters.
+            safetySettings: [
+              { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_ONLY_HIGH" },
+              { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_ONLY_HIGH" },
+              { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_ONLY_HIGH" },
+            ],
+          },
+        },
         maxRetries: 0,
-        abortSignal: AbortSignal.timeout(Math.min(left, 28_000)),
+        abortSignal: AbortSignal.timeout(Math.min(left, 38_000)),
       });
-      return output as T;
+      if (isGood(output as T)) return output as T;
+      console.warn(`[ai] ${id} failed the quality check`);
+      lowQuality ??= output as T;
     } catch (e) {
       console.error(`[ai] ${id} failed:`, e);
       if ((e as { statusCode?: number }).statusCode === 429) rateLimited = true;
     }
   }
+  if (lowQuality !== undefined) return lowQuality;
   throw rateLimited
     ? new UserError("A lot of people are using this right now. Please wait a minute and try again.", 429)
     : new UserError("The AI didn't respond properly this time. Please try again.", 502);

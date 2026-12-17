@@ -1,8 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { BookOpen, Check, Copy, Image as ImageIcon, Loader2, Printer, RefreshCw, Sparkles } from "lucide-react";
+import { BookOpen, Check, Copy, Image as ImageIcon, Loader2, Printer, RefreshCw, Sparkles, Undo2 } from "lucide-react";
 import type { Lesson, LessonInput, Slide } from "@/lib/lesson";
+import { LessonPrint, themes } from "./lesson-print";
+import { themeIds } from "@/lib/lesson";
 import { EmptyState, ErrorState, LoadingState } from "./states";
 
 const grades = ["Kindergarten", ...Array.from({ length: 12 }, (_, i) => `Grade ${i + 1}`)];
@@ -56,6 +58,10 @@ export function LessonPrep() {
   const [busySlide, setBusySlide] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
   const lock = useRef(false);
+  // Which fields of each slide the teacher has typed in: "title", "visual", "b0", "b1"...
+  const [edited, setEdited] = useState<string[][]>([[], [], [], [], []]);
+  const [undo, setUndo] = useState<Record<number, { slide: Slide; edited: string[] }>>({});
+  const mark = (i: number, key: string) => setEdited((e) => e.map((k, j) => (j === i && !k.includes(key) ? [...k, key] : k)));
 
   async function run(input: LessonInput) {
     if (lock.current) return;
@@ -64,6 +70,8 @@ export function LessonPrep() {
     setForm(input); setUsed(input); setLoading(true); setError(""); setNotice("");
     try {
       setLesson((await call({ input })).lesson);
+      setEdited([[], [], [], [], []]);
+      setUndo({});
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -77,14 +85,40 @@ export function LessonPrep() {
     lock.current = true;
     setBusySlide(index); setNotice("");
     try {
-      const { slide } = await call({ input: used, regenerate: { index, slides: lesson.slides } });
-      setLesson((l) => l && { ...l, slides: l.slides.map((s, i) => (i === index ? slide : s)) });
+      const old = lesson.slides[index];
+      const mine = edited[index];
+      const bulletIdx = mine.filter((k) => k[0] === "b").map((k) => Number(k.slice(1)));
+      const keep = [
+        ...(mine.includes("title") ? [old.title] : []),
+        ...bulletIdx.map((j) => old.bullets[j]),
+        ...(mine.includes("visual") ? [old.visual] : []),
+      ];
+      const { slide } = (await call({ input: used, regenerate: { index, slides: lesson.slides, keep } })) as { slide: Slide };
+      const bullets = [...slide.bullets];
+      for (const j of bulletIdx.sort((a, b) => a - b)) {
+        while (bullets.length < j) bullets.push("");
+        bullets[j] = old.bullets[j];
+      }
+      const merged = {
+        title: mine.includes("title") ? old.title : slide.title,
+        visual: mine.includes("visual") ? old.visual : slide.visual,
+        bullets,
+      };
+      setUndo((u) => ({ ...u, [index]: { slide: old, edited: mine } }));
+      patchSlide(index, merged);
     } catch (e) {
       setNotice((e as Error).message);
     } finally {
       lock.current = false;
       setBusySlide(null);
     }
+  }
+
+  function revert(i: number) {
+    const u = undo[i];
+    patchSlide(i, u.slide);
+    setEdited((e) => e.map((k, j) => (j === i ? u.edited : k)));
+    setUndo((all) => { const rest = { ...all }; delete rest[i]; return rest; });
   }
 
   const patch = (p: Partial<Lesson>) => setLesson((l) => l && { ...l, ...p });
@@ -156,10 +190,11 @@ export function LessonPrep() {
           {loading ? <LoadingState label="Writing your lesson plan. This usually takes 10–30 seconds…" />
           : error ? <ErrorState message={error} onRetry={() => run(form)} />
           : !lesson ? <EmptyState icon={BookOpen} title="Your lesson plan will appear here" text="Enter a topic, or pick an example to see how it works." />
-          : (
-            <div className="space-y-4">
+          : (<>
+            <LessonPrint lesson={lesson} input={used!} />
+            <div className="space-y-4 print:hidden">
               <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-                <p className="text-sm text-muted">Click any text to edit it.</p>
+                <p className="text-sm text-muted">Click any text to edit it. Your edits stay when you regenerate.</p>
                 <div className="flex gap-2">
                   <button onClick={copy} className="flex items-center gap-2 rounded-full border border-line bg-white px-4 py-2 text-sm font-bold hover:border-brand">
                     {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}{copied ? "Copied" : "Copy"}
@@ -168,6 +203,13 @@ export function LessonPrep() {
                     <Printer className="size-4" aria-hidden />Print / PDF
                   </button>
                 </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 px-2">
+                <span className="text-xs font-bold text-muted">PDF color</span>
+                {themeIds.map((id) => (
+                  <button key={id} type="button" title={themes[id].name} aria-label={`${themes[id].name} color`} aria-pressed={lesson.theme === id} onClick={() => patch({ theme: id })}
+                    className={`size-7 rounded-full border-2 border-white ring-2 ${lesson.theme === id ? "ring-ink" : "ring-transparent"}`} style={{ background: themes[id].strong }} />
+                ))}
               </div>
               <Editable label="Lesson title" value={lesson.title} onChange={(title) => patch({ title })} className="text-2xl font-extrabold" />
               <p className="px-2 text-sm text-muted">{used?.grade} · {used?.minutes} min</p>
@@ -189,21 +231,28 @@ export function LessonPrep() {
                 <section key={i} data-slide className={`${card} ${busySlide === i ? "animate-pulse" : ""}`}>
                   <div className="flex items-center justify-between">
                     <span className="rounded-full bg-amber-100 px-3 py-0.5 text-xs font-bold text-amber-800">Slide {i + 1}</span>
+                    <div className="flex items-center print:hidden">
+                    {undo[i] && (
+                      <button onClick={() => revert(i)} disabled={busy} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold text-muted hover:bg-paper disabled:opacity-50">
+                        <Undo2 className="size-3.5" aria-hidden />Undo
+                      </button>
+                    )}
                     <button onClick={() => regen(i)} disabled={busy} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold text-brand hover:bg-paper disabled:opacity-50 print:hidden">
                       <RefreshCw className={`size-3.5 ${busySlide === i ? "animate-spin" : ""}`} aria-hidden />Regenerate
                     </button>
+                    </div>
                   </div>
                   <fieldset disabled={busySlide === i}>
-                    <Editable label={`Slide ${i + 1} title`} value={s.title} onChange={(title) => patchSlide(i, { title })} className="mt-2 text-lg font-bold" />
+                    <Editable label={`Slide ${i + 1} title`} value={s.title} onChange={(title) => { mark(i, "title"); patchSlide(i, { title }); }} className="mt-2 text-lg font-bold" />
                     {s.bullets.map((b, j) => (
                       <div key={j} className="flex items-baseline gap-1 pl-2">
                         <span aria-hidden className="text-brand">•</span>
-                        <Editable label={`Slide ${i + 1} bullet ${j + 1}`} value={b} onChange={(v) => patchSlide(i, { bullets: at(s.bullets, j, v) })} />
+                        <Editable label={`Slide ${i + 1} bullet ${j + 1}`} value={b} onChange={(v) => { mark(i, `b${j}`); patchSlide(i, { bullets: at(s.bullets, j, v) }); }} />
                       </div>
                     ))}
                     <div className="mt-3 flex items-start gap-2 rounded-xl bg-paper p-2">
                       <ImageIcon className="mt-1.5 size-4 shrink-0 text-brand" aria-label="Visual suggestion" />
-                      <Editable label={`Slide ${i + 1} visual suggestion`} value={s.visual} onChange={(visual) => patchSlide(i, { visual })} className="text-sm" />
+                      <Editable label={`Slide ${i + 1} visual suggestion`} value={s.visual} onChange={(visual) => { mark(i, "visual"); patchSlide(i, { visual }); }} className="text-sm" />
                     </div>
                   </fieldset>
                 </section>
@@ -213,7 +262,7 @@ export function LessonPrep() {
                 {lesson.questions.map((q, i) => <Editable key={i} label={`Question ${i + 1}`} value={q} onChange={(v) => patch({ questions: at(lesson.questions, i, v) })} className="mt-1" />)}
               </section>
             </div>
-          )}
+          </>)}
         </div>
       </div>
     </div>

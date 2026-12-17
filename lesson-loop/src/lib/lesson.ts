@@ -1,17 +1,21 @@
 import { z } from "zod";
 
+export const themeIds = ["science", "math", "history", "language", "arts", "general"] as const;
+export type ThemeId = (typeof themeIds)[number];
+
 export const slideSchema = z.object({
   title: z.string(),
-  bullets: z.array(z.string()).min(2).max(6),
+  bullets: z.array(z.string()).min(1).max(10),
   visual: z.string(),
 });
 
 export const lessonSchema = z.object({
   title: z.string(),
-  objectives: z.array(z.string()).min(2).max(5),
-  keyConcepts: z.array(z.object({ term: z.string(), explanation: z.string() })).min(3).max(7),
+  theme: z.enum(themeIds).catch("general"),
+  objectives: z.array(z.string()).min(1).max(10),
+  keyConcepts: z.array(z.object({ term: z.string(), explanation: z.string() })).min(1).max(12),
   slides: z.array(slideSchema).length(5),
-  questions: z.array(z.string()).min(2).max(3),
+  questions: z.array(z.string()).min(1).max(6),
 });
 
 export const inputSchema = z.object({
