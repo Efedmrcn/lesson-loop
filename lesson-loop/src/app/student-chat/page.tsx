@@ -1,7 +1,7 @@
-import { ToolPage } from "@/components/tool-page";
+import { StudentChat } from "@/components/student-chat";
 
 export const metadata = { title: "Student Chatbot | Lesson Loop" };
 
 export default function Page() {
-  return <ToolPage href="/student-chat" />;
+  return <StudentChat />;
 }

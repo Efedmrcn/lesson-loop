@@ -1,5 +1,5 @@
 import { google } from "@ai-sdk/google";
-import { generateText, Output } from "ai";
+import { generateText, Output, streamText, type ModelMessage } from "ai";
 import type { z } from "zod";
 
 // Tried in order: if a model is busy or out of free quota, the next one is used.
@@ -58,10 +58,81 @@ export async function generate<T>(schema: z.ZodType<T>, system: string, prompt: 
 
 // Basic per-IP limit. In memory, so it resets with the server instance.
 const hits = new Map<string, number[]>();
-export function checkRate(req: Request) {
+export function checkRate(req: Request, perMinute = 10) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0] ?? "local";
   const now = Date.now();
   const recent = (hits.get(ip) ?? []).filter((t) => now - t < 60_000);
-  if (recent.length >= 10) throw new UserError("That's a lot of requests. Please wait a minute and try again.", 429);
+  if (recent.length >= perMinute) throw new UserError("That's a lot of requests. Please wait a minute and try again.", 429);
   hits.set(ip, [...recent, now]);
+}
+
+export const BLOCKED_REPLY = {
+  English: "I can't help with that here. If something is worrying or upsetting you, please talk to an adult you trust, like a parent, teacher or school counselor. If you or someone else is in danger, call 112 or your local emergency number.\n\nWhenever you're ready, we can get back to your lesson.",
+  Turkish: "Bu konuda burada yardımcı olamıyorum. Seni endişelendiren ya da üzen bir şey varsa lütfen güvendiğin bir yetişkinle konuş: ailen, öğretmenin ya da rehber öğretmenin olabilir. Sen ya da başka biri tehlikedeyse 112'yi ara.\n\nHazır olduğunda dersimize dönebiliriz.",
+};
+
+/** Streams a chat reply. Falls back to the next model only until the first words arrive. */
+export async function streamReply(system: string, messages: ModelMessage[], blockedReply: string): Promise<ReadableStream<Uint8Array>> {
+  if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
+    console.error("GOOGLE_GENERATIVE_AI_API_KEY is not set");
+    throw new UserError("The AI service isn't set up yet. Please try again later.", 503);
+  }
+  const enc = new TextEncoder();
+  let rateLimited = false;
+  for (const id of MODELS) {
+    const ctrl = new AbortController();
+    let timer = setTimeout(() => ctrl.abort(), 30_000);
+    const result = streamText({
+      model: google(id),
+      system,
+      messages,
+      maxRetries: 0,
+      abortSignal: ctrl.signal,
+      onError: () => {},
+      providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
+    });
+    const parts = result.fullStream[Symbol.asyncIterator]();
+    // Resolves with the next piece of text, or null when the reply is complete. Throws on failure.
+    const next = async (): Promise<string | null> => {
+      for (;;) {
+        const { done, value } = await parts.next();
+        if (done) { if (ctrl.signal.aborted) throw new Error("timed out"); return null; }
+        if (value.type === "error") throw value.error;
+        if (value.type === "abort") throw new Error("timed out");
+        if (value.type === "text-delta" && value.text) return value.text;
+        if (value.type === "finish" && value.finishReason === "content-filter") return "\u0000";
+      }
+    };
+    try {
+      const first = await next();
+      clearTimeout(timer);
+      if (first === null) throw new Error("empty reply");
+      timer = setTimeout(() => ctrl.abort(), 60_000);
+      return new ReadableStream({
+        async start(out) {
+          try {
+            for (let t: string | null = first; t !== null; t = await next()) {
+              if (t === "\u0000") { out.enqueue(enc.encode("\n\n" + blockedReply)); break; }
+              out.enqueue(enc.encode(t));
+            }
+            out.close();
+          } catch (e) {
+            console.error(`[ai] ${id} stopped mid-reply:`, e);
+            out.error(e);
+          } finally {
+            clearTimeout(timer);
+          }
+        },
+        cancel() { ctrl.abort(); },
+      });
+    } catch (e) {
+      clearTimeout(timer);
+      ctrl.abort();
+      console.error(`[ai] ${id} failed:`, e);
+      if ((e as { statusCode?: number }).statusCode === 429) rateLimited = true;
+    }
+  }
+  throw rateLimited
+    ? new UserError("A lot of people are using this right now. Please wait a minute and try again.", 429)
+    : new UserError("The tutor didn't respond this time. Please try again.", 502);
 }
