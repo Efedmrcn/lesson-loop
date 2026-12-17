@@ -7,7 +7,7 @@ import { tools } from "@/lib/tools";
 export function Header() {
   const path = usePathname();
   return (
-    <header className="border-b border-line bg-white">
+    <header className="border-b border-line bg-white print:hidden">
       <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <Link href="/" className="flex items-center gap-2 text-lg font-extrabold">
           <span className="grid size-8 place-items-center rounded-xl bg-brand text-white">L</span>

@@ -1,4 +1,4 @@
-# Lesson Loop old
+# Lesson Loop
 
 Three AI tools for one classroom workflow: plan a lesson, practice it, assess it.
 
@@ -8,6 +8,6 @@ Three AI tools for one classroom workflow: plan a lesson, practice it, assess it
 
 ## Status
 - [x] Phase 1: foundation (layout, home, routes, loading/error/404 states)
-- [ ] Phase 2: Lesson Prep Assistant
+- [x] Phase 2: Lesson Prep Assistant
 - [ ] Phase 3: Student Chatbot
 - [ ] Phase 4: Essay Grader
