@@ -16,18 +16,22 @@ export async function generate<T>(schema: z.ZodType<T>, system: string, prompt: 
     console.error("GOOGLE_GENERATIVE_AI_API_KEY is not set");
     throw new UserError("The AI service isn't set up yet. Please try again later.", 503);
   }
-  const deadline = Date.now() + 115_000;
+  // Kept well under Vercel's Hobby-plan 60s function limit (the previous 115s/38s-per-model
+  // budget assumed a 120s ceiling that a free-tier deployment doesn't actually get: the
+  // function was being killed mid-request, which showed up as "takes a minute, then errors".
+  const deadline = Date.now() + 50_000;
   let rateLimited = false;
   let lowQuality: T | undefined; // used only if no model does better
   for (const id of MODELS) {
     const left = deadline - Date.now();
-    if (left < 3000) break;
+    if (left < 2000) break;
     try {
       const { output } = await generateText({
         model: google(id),
         output: Output.object({ schema }),
         system,
         prompt,
+        maxOutputTokens: 2048,
         providerOptions: {
           google: {
             thinkingConfig: { thinkingLevel: "low" },
@@ -40,7 +44,7 @@ export async function generate<T>(schema: z.ZodType<T>, system: string, prompt: 
           },
         },
         maxRetries: 0,
-        abortSignal: AbortSignal.timeout(Math.min(left, 38_000)),
+        abortSignal: AbortSignal.timeout(Math.min(left, 16_000)),
       });
       if (isGood(output as T)) return output as T;
       console.warn(`[ai] ${id} failed the quality check`);

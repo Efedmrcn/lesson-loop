@@ -2,7 +2,7 @@ import { checkRate, generate, UserError } from "@/lib/ai";
 import { isAsciiTurkish } from "@/lib/turkish";
 import { essayInputSchema, essaySchema } from "@/lib/essay";
 
-export const maxDuration = 120;
+export const maxDuration = 60;
 
 const system = `You are an experienced teacher grading a student essay against a 4-criterion rubric: argument and ideas,
 structure and organization, clarity and style, and language and mechanics. Score each 1-4 (1 Beginning, 2 Developing,

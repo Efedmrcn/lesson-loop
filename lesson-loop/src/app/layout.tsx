@@ -8,6 +8,8 @@ export const metadata: Metadata = {
   description: "Plan a lesson, let students practice it, and grade what they write.",
 };
 
+export const viewport = { themeColor: "#fbf6ec" };
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">

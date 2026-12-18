@@ -3,7 +3,7 @@ import { checkRate, generate, UserError } from "@/lib/ai";
 import { isAsciiTurkish } from "@/lib/turkish";
 import { inputSchema, lessonSchema, slideSchema } from "@/lib/lesson";
 
-export const maxDuration = 120;
+export const maxDuration = 60;
 
 const bodySchema = z.object({
   input: inputSchema,

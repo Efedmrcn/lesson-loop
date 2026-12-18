@@ -8,7 +8,7 @@ export const tools = [
     audience: "For teachers",
     description: "Enter a topic and grade level. Get objectives, a 5-slide outline and discussion questions.",
     icon: BookOpen,
-    tint: "bg-amber-100 text-amber-800",
+    tint: "bg-[#f6e6c8] text-[#8a5a12]",
   },
   {
     href: "/student-chat",
@@ -17,7 +17,7 @@ export const tools = [
     audience: "For students",
     description: "Ask anything about a topic. Get answers at your grade level, and hints when you're solving a problem.",
     icon: MessagesSquare,
-    tint: "bg-sky-100 text-sky-800",
+    tint: "bg-[#f8dec9] text-[#b85c2e]",
   },
   {
     href: "/essay-grader",
@@ -26,6 +26,6 @@ export const tools = [
     audience: "For teachers",
     description: "Paste an essay. Get rubric scores, comments on specific sentences and a summary to share.",
     icon: PenLine,
-    tint: "bg-rose-100 text-rose-800",
+    tint: "bg-[#f3d9d2] text-[#8f4620]",
   },
 ];

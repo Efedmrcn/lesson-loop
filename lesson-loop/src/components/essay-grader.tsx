@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { Check, Copy, PencilLine, Printer, ShieldAlert, Sparkles } from "lucide-react";
 import { CRITERIA, LEVELS, overallScore, type EssayFeedback, type EssayInput } from "@/lib/essay";
-import { essaySamples } from "@/lib/essay-samples";
+import { essaySamples, essaySamplesTurkish } from "@/lib/essay-samples";
 import { matchQuotes } from "@/lib/match-quotes";
 import { EmptyState, ErrorState, LoadingState } from "./states";
 
@@ -97,9 +97,11 @@ export function EssayGrader() {
             <Sparkles className="size-4" aria-hidden />{loading ? "Grading…" : "Grade essay"}
           </button>
           <div>
-            <p className="text-xs font-bold text-muted">Or try a sample</p>
+            <p className="text-xs font-bold text-muted">
+              {form.language === "Turkish" ? "Veya bir örnek deneyin" : "Or try a sample"}
+            </p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {essaySamples.map((s) => (
+              {(form.language === "Turkish" ? essaySamplesTurkish : essaySamples).map((s) => (
                 <button type="button" key={s.label} disabled={loading} onClick={() => run(s)} className="rounded-full border border-line px-3 py-1 text-left text-xs font-semibold hover:border-brand hover:text-brand disabled:opacity-60">
                   {s.label}
                 </button>
