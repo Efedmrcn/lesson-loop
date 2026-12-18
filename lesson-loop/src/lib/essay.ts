@@ -40,7 +40,6 @@ export type EssayFeedback = z.infer<typeof essaySchema>;
 
 export const essayInputSchema = z.object({
   essay: z.string().trim().min(50).max(8000),
-  prompt: z.string().trim().max(500),
   grade: z.string().max(40),
   language: z.enum(["English", "Turkish"]),
 });

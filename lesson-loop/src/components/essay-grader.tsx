@@ -24,7 +24,7 @@ async function call(body: EssayInput) {
 }
 
 export function EssayGrader() {
-  const [form, setForm] = useState<EssayInput>({ essay: "", prompt: "", grade: "Grade 8", language: "English" });
+  const [form, setForm] = useState<EssayInput>({ essay: "", grade: "Grade 8", language: "English" });
   const [feedback, setFeedback] = useState<EssayFeedback | null>(null);
   const [summary, setSummary] = useState("");
   const [loading, setLoading] = useState(false);
@@ -76,9 +76,6 @@ export function EssayGrader() {
             <textarea className={`${field} mt-1 h-48 resize-y font-normal`} placeholder="Paste the student's essay here…" maxLength={8000}
               value={form.essay} onChange={(e) => setForm({ ...form, essay: e.target.value })} />
             <span className="mt-1 block text-right text-xs text-muted">{form.essay.length}/8000</span>
-          </label>
-          <label className="block text-sm font-bold">Assignment prompt <span className="font-normal text-muted">(optional)</span>
-            <input className={`${field} mt-1 font-normal`} placeholder="e.g. Should phones be allowed in school?" maxLength={500} value={form.prompt} onChange={(e) => setForm({ ...form, prompt: e.target.value })} />
           </label>
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-sm font-bold">Grade level
