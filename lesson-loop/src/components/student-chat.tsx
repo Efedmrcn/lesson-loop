@@ -3,13 +3,25 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertCircle, ArrowUp, Lightbulb, MessagesSquare, PencilLine, RotateCcw, Tag, Trash2 } from "lucide-react";
 import { currentChats, newId, setChats, useChatStore, type SavedChat } from "@/lib/chat-store";
-import { CurriculumPicker } from "./curriculum-picker";
+import { CurriculumNote, CurriculumPicker } from "./curriculum-picker";
+import type { CurriculumSubject } from "@/lib/curriculum";
 
 type Msg = { role: "user" | "assistant"; content: string };
 type Mode = "explain" | "practice";
 type Lang = "English" | "Turkish";
 
 const grades = ["Kindergarten", ...Array.from({ length: 12 }, (_, i) => `Grade ${i + 1}`)];
+
+const curriculumStarters = {
+  English: {
+    explain: (topic: string) => [`What is ${topic}?`, `Explain ${topic} with an example`, `Quiz me on ${topic}`],
+    practice: (topic: string) => [`Give me a ${topic} question to try`, `Help me practice ${topic}`, `I have a ${topic} homework problem`],
+  },
+  Turkish: {
+    explain: (topic: string) => [`${topic} nedir?`, `${topic} konusunu bir örnekle anlat`, `${topic} hakkında bana soru sor`],
+    practice: (topic: string) => [`Bana ${topic} ile ilgili bir soru ver`, `${topic} konusunda alıştırma yapmama yardım et`, `${topic} ile ilgili bir ödevim var`],
+  },
+};
 
 const copy = {
   English: {
@@ -43,6 +55,9 @@ export function StudentChat() {
   const [error, setError] = useState("");
   const { chats, saveOk } = useChatStore();
   const [activeId, setActiveId] = useState<string | null>(null);
+  // Set only right after picking a unit from the MEB curriculum browser; used to label/title the chat
+  // once it's first saved, and to make the starter questions name that topic.
+  const [curriculumPick, setCurriculumPick] = useState<{ subject: CurriculumSubject; topic: string } | null>(null);
   const ctrl = useRef<AbortController | null>(null);
   const log = useRef<HTMLDivElement>(null);
 
@@ -58,8 +73,8 @@ export function StudentChat() {
     const first = msgs.find((m) => m.role === "user")?.content ?? "";
     const next: SavedChat = {
       id,
-      title: old?.title ?? (first.slice(0, 60) || "Chat"),
-      label: old?.label ?? "",
+      title: old?.title ?? curriculumPick?.topic ?? (first.slice(0, 60) || "Chat"),
+      label: old?.label ?? curriculumPick?.subject ?? "",
       grade, topic, language, mode,
       updatedAt: Date.now(),
       messages: msgs,
@@ -122,7 +137,7 @@ export function StudentChat() {
   function reset() {
     ctrl.current?.abort();
     ctrl.current = null;
-    setBusy(false); setMessages([]); setError(""); setDraft(""); setActiveId(null);
+    setBusy(false); setMessages([]); setError(""); setDraft(""); setActiveId(null); setCurriculumPick(null);
   }
 
   function openChat(c: SavedChat) {
@@ -130,7 +145,7 @@ export function StudentChat() {
     setActiveId(c.id);
     setMessages(c.messages);
     setGrade(c.grade); setTopic(c.topic); setLanguage(c.language); setMode(c.mode);
-    setError(""); setDraft("");
+    setError(""); setDraft(""); setCurriculumPick(null);
   }
 
   function removeChat(c: SavedChat) {
@@ -145,6 +160,7 @@ export function StudentChat() {
 
   const t = copy[language];
   const m = t[mode];
+  const starters = curriculumPick ? curriculumStarters[language][mode](curriculumPick.topic) : m.starters;
   const activeChat = chats.find((c) => c.id === activeId);
   const labels = useMemo(() => [...new Set(chats.map((c) => c.label.trim()).filter(Boolean))].sort(), [chats]);
   const groups = useMemo(() => {
@@ -183,9 +199,11 @@ export function StudentChat() {
           <div>
             <div className="flex items-baseline justify-between">
               <label htmlFor="sc-topic" className="block text-sm font-bold">Topic <span className="font-normal text-muted">(optional)</span></label>
-              {!busy && <CurriculumPicker grade={grade} language={language} onPick={(p) => { setGrade(p.grade); setTopic(p.topic); }} />}
+              {!busy && <CurriculumPicker grade={grade} language={language} onPick={(p) => { setGrade(p.grade); setTopic(p.topic); setCurriculumPick({ subject: p.subject, topic: p.topic }); }} />}
             </div>
-            <input id="sc-topic" className={`${field} mt-1 font-normal`} placeholder="e.g. Fractions" maxLength={300} value={topic} disabled={busy} onChange={(e) => setTopic(e.target.value)} />
+            <input id="sc-topic" className={`${field} mt-1 font-normal`} placeholder="e.g. Fractions" maxLength={300} value={topic} disabled={busy}
+              onChange={(e) => { setTopic(e.target.value); setCurriculumPick(null); }} />
+            <CurriculumNote language={language} />
           </div>
           <label className="block text-sm font-bold">Language
             <select className={`${field} mt-1 font-normal`} value={language} disabled={busy} onChange={(e) => setLanguage(e.target.value as Lang)}>
@@ -245,7 +263,7 @@ export function StudentChat() {
                 <MessagesSquare className="size-10 text-brand" aria-hidden />
                 <h2 className="mt-3 text-lg font-bold">{m.title}</h2>
                 <div className="mt-4 flex flex-col gap-2">
-                  {m.starters.map((s) => (
+                  {starters.map((s) => (
                     <button key={s} onClick={() => send(s)} className="rounded-full border border-line px-4 py-2 text-sm font-semibold hover:border-brand hover:text-brand">{s}</button>
                   ))}
                 </div>

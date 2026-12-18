@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BookMarked, X } from "lucide-react";
+import { BookMarked, Info, X } from "lucide-react";
 import {
   CURRICULUM_GRADES,
   CURRICULUM_SUBJECTS,
@@ -10,6 +10,17 @@ import {
   type CurriculumGrade,
   type CurriculumSubject,
 } from "@/lib/curriculum";
+
+const SHORT_NOTE = { English: "Covers Matematik & Türkçe only, grades 5–8.", Turkish: "Sadece Matematik ve Türkçe için, 5–8. sınıflar." };
+
+export function CurriculumNote({ language }: { language: "English" | "Turkish" }) {
+  return (
+    <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted">
+      <Info className="size-3.5 shrink-0" aria-hidden />
+      {SHORT_NOTE[language]}
+    </p>
+  );
+}
 
 const t = {
   English: {
